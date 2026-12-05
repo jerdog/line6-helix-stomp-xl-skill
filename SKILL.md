@@ -2,12 +2,12 @@
 name: hx-stomp-setlist-assistant
 description: Builds Line 6 HX Stomp / HX Stomp XL presets, snapshots and setlists for a rhythm guitarist who plays more than one guitar. Tracks the user's guitars and pickups, amp/cab/effect preferences and song-by-song preset recipes, recommends which guitar suits each song, orders a setlist to minimize guitar swaps and retunes, and exports printable rehearsal cheat sheets. Use this whenever the user mentions the HX Stomp, HX Stomp XL, Helix models, HX Edit, snapshots, or asks what amp, effects or settings to use for a song, which guitar to play for a song, how to order a setlist, or wants to add or update a song preset — even if they don't say "preset skill" explicitly.
 metadata:
-  version: '1.0.0'
+  version: '1.1.0'
 ---
 
 # HX Stomp Setlist Assistant
 
-Helps with six things: knowing which guitar and pickups are in play, building song-by-song presets for the HX Stomp XL, assigning snapshots, choosing the right guitar for each song, ordering a setlist to cut swaps and retunes, and exporting a printable rehearsal sheet. Everything is tuned to the user's actual guitars, amp and signal chain, which the skill learns on first use and keeps in memory.
+Helps with seven things: knowing which guitar and pickups are in play, building song-by-song presets for the HX Stomp XL, assigning snapshots, choosing the right guitar for each song, ordering a setlist to cut swaps and retunes, exporting a printable rehearsal sheet, and writing preset files that load in HX Edit. Everything is tuned to the user's actual guitars, amp and signal chain, which the skill learns on first use and keeps in memory.
 
 ## 0. First use: build the user's profile in memory
 
@@ -86,7 +86,16 @@ Use snapshots for level changes: a Gain block (or the amp model's channel volume
 
 When the user asks for a printable or saved version, read `references/rehearsal-sheet-template.md` and produce a document with one section per song in setlist order: guitar and pickup, tuning, block chain, key values and the S1 to S4 states. A document artifact works best when available. For a Word file, use the docx skill. Persist the song values (not the document) in `/topics/guitar-gear.md` so the sheet can be regenerated without re-deriving them.
 
-HX Edit preset files (`.hlx`/`.hxs`) are proprietary exports this skill cannot generate, so the sheet is a build guide for recreating the preset in HX Edit, not a loadable file. Say so plainly when the user asks.
+The sheet is a build guide. For a file the user can load straight into HX Edit, see section 7.
+
+## 7. Preset files (.hlx)
+
+The skill can write an HX Stomp XL preset file that imports in HX Edit, and read one the user shares.
+- To make one, read `references/hlx-generator.md`, write a spec from the song preset and run `node scripts/hlx.js build`. Use the firmware from the user's profile (ask once if it is missing, and save it).
+- To read one the user uploads (their own or from CustomTone), run `node scripts/hlx.js inspect <file>` and describe the chain, values and snapshots in the terms of section 1. The format is in `references/hlx-format.md`.
+- Model ids and parameter ranges are in `references/model-catalog.json`. Use only ids listed there, and say so if a model the user wants is missing.
+- Footswitch and expression pedal assignments are not written to the file; tell the user to set them after import.
+- Until the user has confirmed a generated file loads on their unit, say that the format is reverse-engineered and ask them to check it.
 
 ## Answering style
 

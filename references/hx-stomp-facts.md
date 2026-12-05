@@ -6,16 +6,18 @@ Read this before promising a chain or a snapshot layout. Verify against Line 6's
 
 | | HX Stomp | HX Stomp XL |
 |---|---|---|
-| Blocks per preset | 8 | 12 |
+| Blocks per preset | 8 | 8 (plus Input, Output, and Split/Join when there are two paths) |
 | Snapshots per preset | 3 | 4 |
 | Footswitches | 3 | 8 |
-| Signal paths | Two paths (one split) with a limited block count | Same architecture, more blocks |
+| Signal paths | Two paths (one split) | Two paths (one split) |
 
 - Every block (amp, cab, effect, looper) uses DSP, and the unit has a fixed DSP budget. Heavy amps, reverbs and some pitch effects use more. If HX Edit shows the DSP meter near full, drop a block or choose a lighter model.
 - An amp and a cab may be separate blocks, or an amp can be a combined amp+cab model that uses one block. Check which the chosen model uses when counting blocks.
 - Parallel paths (for example a clean amp and a dirty amp) double the amp DSP cost, so use them sparingly.
 
 ## Snapshots
+
+- The XL manual says: "Each preset in HX Stomp XL can accommodate up to eight blocks." The XL's advantage is more footswitches and a fourth snapshot, not more blocks.
 
 - A snapshot stores block bypass states and any parameter assigned to snapshot control. A parameter is only remembered per snapshot if it is set as snapshot-controlled in HX Edit.
 - Amp Ch Vol is the usual way to change level between snapshots.
