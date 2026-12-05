@@ -72,6 +72,8 @@ function build(spec, opts = {}) {
   if (!device) throw new Error(`unknown device "${deviceKey}"; supported: ${Object.keys(DEVICES).join(', ')}`);
   const models = catalog();
   const firmware = encodeFirmware(spec.firmware || DEFAULT_FIRMWARE);
+  // Fields HX Edit adds on 3.80 exports but not on 3.15 ones.
+  const newer = firmware >= encodeFirmware('3.80');
 
   const name = String(spec.name || 'New Preset');
   if (name.length > MAX_NAME) errors.push(`name "${name}" is ${name.length} characters; the limit is ${MAX_NAME}`);
@@ -136,6 +138,7 @@ function build(spec, opts = {}) {
         '@controller': device.snapshotController,
         '@min': range && typeof range[1] === 'number' ? range[1] : (isNum ? 0 : false),
         '@max': range && typeof range[2] === 'number' ? range[2] : (isNum ? 1 : true),
+        ...(newer ? { '@snapshot_disable': false } : {}),
       };
       for (let s = 0; s < nSnap; s++) {
         snapCtl[s][key] = snapCtl[s][key] || {};
@@ -182,6 +185,7 @@ function build(spec, opts = {}) {
       '@variax_str1tuning': 0, '@variax_str2tuning': 0, '@variax_str3tuning': 0,
       '@variax_str4tuning': 0, '@variax_str5tuning': 0, '@variax_str6tuning': 0,
       '@variax_toneknob': -0.1, '@variax_volumeknob': -0.1,
+      ...(newer ? Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`@variax_str${n}level`, 1])) : {}),
     },
   };
   for (let s = 0; s < device.maxSnapshots; s++) {

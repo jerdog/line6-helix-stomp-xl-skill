@@ -63,6 +63,12 @@ models.HD2_Cab4X12CaliV30 = models.HD2_Cab4X12CaliV30 || {
   category: 'cab', type: 2, legacy: true,
   params: { Distance: [3, 1, 12], EarlyReflections: [0, 0, 1], HighCut: [8000, 500, 20100], Level: [0, -60, 6], LowCut: [80, 19.9, 500] },
 };
+// Mono FX Loop block, seen in HX Stomp exports (firmware 3.80). Send and
+// Return are trims in dB. Used for the four-cable method with a real amp.
+models.HD2_FXLoopMono1 = models.HD2_FXLoopMono1 || {
+  category: 'send_return', type: 7, trails: false,
+  params: { Send: [0, -60, 12], Return: [0, -60, 12], Mix: [1, 0, 1] },
+};
 const sorted = Object.fromEntries(Object.entries(models).sort(([a], [b]) => a.localeCompare(b)));
 const doc = {
   _about: 'Helix model ids with parameter defaults and ranges. params: name -> [default, min, max] or [default] for switches/enums. Built by scripts/build-catalog.js from HX Edit block exports published in github.com/sensorium/phelix (GPL-3.0). Not every model is listed, and a model newer than the unit firmware will not load.',
