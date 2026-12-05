@@ -91,7 +91,7 @@ The sheet is a build guide. For a file the user can load straight into HX Edit, 
 ## 7. Preset files (.hlx)
 
 The skill can write an HX Stomp XL preset file that imports in HX Edit, and read one the user shares.
-- To make one, read `references/hlx-generator.md`, write a spec from the song preset and run `node scripts/hlx.js build`. Use the firmware from the user's profile (ask once if it is missing, and save it).
+- To make one, check the user's rig first: with a real amp, the file must be pedal-style with an FX Loop block, not amp and cab models. Then read `references/hlx-generator.md`, write a spec from the song preset and run `node scripts/hlx.js build`. Use the firmware from the user's profile (ask once if it is missing, and save it).
 - To read one the user uploads (their own or from CustomTone), run `node scripts/hlx.js inspect <file>` and describe the chain, values and snapshots in the terms of section 1. The format is in `references/hlx-format.md`.
 - Model ids and parameter ranges are in `references/model-catalog.json`. Use only ids listed there, and say so if a model the user wants is missing.
 - Footswitch and expression pedal assignments are not written to the file; tell the user to set them after import.

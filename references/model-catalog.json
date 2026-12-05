@@ -357,6 +357,7 @@
 "HD2_FM4TronUp":{"category":"filter","type":0,"params":{"Freq":[0.5,0,1],"Q":[1,0,1],"Range":[false],"Mix":[1,0,1],"Type":[1,0,2],"Level":[0,-60,6]}},
 "HD2_FM4VoiceBox":{"category":"filter","type":0,"params":{"SyncSelect1":[6,1,19],"Speed":[2.95,0,15],"Start":[0,0,4],"TempoSync1":[false],"End":[2,0,4],"Mix":[1,0,1],"Level":[0,-60,6],"Auto":[0,0,3]}},
 "HD2_FM4VTron":{"category":"filter","type":0,"params":{"Speed":[0.47,0,1],"Start":[0,0,4],"End":[4,0,4],"Mix":[1,0,1],"Level":[0,-60,6],"Mode":[true]}},
+"HD2_FXLoopMono1":{"category":"send_return","type":7,"trails":false,"params":{"Send":[0,-60,12],"Return":[0,-60,12],"Mix":[1,0,1]}},
 "HD2_GateHardGate":{"category":"dynamics","type":0,"params":{"OpenThreshold":[-39.8,-96,0],"CloseThreshold":[-48.6,-96,0],"Level":[0,-60,6],"Decay":[1.081,0.01,4],"HoldTime":[0.057,0.01,0.8]},
 "stereo":false},
 "HD2_GateHorizonGate":{"category":"dynamics","type":0,"params":{"Gate Range":[false],"Mode":[1,0,1],"Level":[0,-60,6],"Sensitivity":[0.846,0,1]},

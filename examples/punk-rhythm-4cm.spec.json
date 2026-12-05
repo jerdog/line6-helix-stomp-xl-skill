@@ -1,0 +1,20 @@
+{
+  "name": "Punk Rhythm 4CM",
+  "firmware": "3.80",
+  "tempo": 160,
+  "snapshots": [
+    { "name": "Verse" },
+    { "name": "Chorus" },
+    { "name": "Lead" },
+    { "name": "Clean" }
+  ],
+  "blocks": [
+    { "model": "HD2_GateHorizonGate", "params": { "Sensitivity": 0.5 } },
+    { "model": "HD2_DistScream808", "on": [true, true, true, false],
+      "params": { "Tone": 0.5, "Level": 0.7 },
+      "snapshotParams": { "Gain": [0.2, 0.2, 0.35, 0.2] } },
+    { "model": "HD2_FXLoopMono1" },
+    { "model": "HD2_VolPanGain", "snapshotParams": { "Gain": [0, 2, 3, 0] } },
+    { "model": "HD2_ReverbPlate", "params": { "Mix": 0.12 } }
+  ]
+}

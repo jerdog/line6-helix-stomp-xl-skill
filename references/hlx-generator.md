@@ -4,9 +4,9 @@ Use this when the user wants a loadable preset file for a song instead of, or as
 
 ## Workflow
 
-1. Work out the preset as usual (SKILL.md section 1): block chain, values, snapshots.
+1. Work out the preset as usual (SKILL.md section 1): block chain, values, snapshots. **Check the user's rig first.** If they play through a real amp, build a pedal-style preset with no amp or cab blocks and an FX Loop block (`HD2_FXLoopMono1`) for the four-cable method (`amp-fx-loop.md`). The amp's own channel supplies the distortion. Use amp and cab models only for headphones or FRFR.
 2. Check the chain fits: at most 8 blocks (an amp and its cab are two blocks), at most 4 snapshots, at most 64 snapshot-controlled parameters.
-3. Find each model id: `node scripts/hlx.js models <category> <text>`, for example `models amp plexi`. Categories: amp, cab, distortion, dynamics, eq, filter, modulation, pitch_synth, reverb, delay, volume_pan, wah. Use only ids that the catalog lists. If a model the user wants is missing, say so and pick the closest listed one.
+3. Find each model id: `node scripts/hlx.js models <category> <text>`, for example `models amp plexi`. Categories: amp, cab, send_return, distortion, dynamics, eq, filter, modulation, pitch_synth, reverb, delay, volume_pan, wah. Use only ids that the catalog lists. If a model the user wants is missing, say so and pick the closest listed one.
 4. Write a spec (below) and run `node scripts/hlx.js build song.spec.json -o "Song Name.hlx"`. It refuses a spec with an unknown model, an unknown parameter, a value out of range, more than 8 blocks or a name over 16 characters, and says which.
 5. Check the result with `node scripts/hlx.js inspect "Song Name.hlx"` and give the user the file.
 6. Tell the user how to load it: in HX Edit, select an empty preset slot, then File > Import Preset (or drag the file onto the slot), and save. Footswitch and expression pedal assignments are not in the file, so set them after import.
@@ -65,6 +65,7 @@ Following SKILL.md section 5, put a Gain block (`HD2_VolPanGain`) near the end w
 ## Examples
 
 - `examples/offspring-gone-away.spec.json` rebuilds `patches/OffspringGoneAwa.hlx`, a real HX Stomp XL preset from CustomTone.
-- `examples/punk-rhythm.spec.json` and its output `examples/punk-rhythm.hlx` follow the modern punk recipe in `tone-families.md`.
+- `examples/punk-rhythm.spec.json` and its output `examples/punk-rhythm.hlx` follow the modern punk recipe in `tone-families.md`, for going direct. `examples/punk-rhythm.hx-edit-3.80-export.hlx` is the same file after an import into an HX Stomp XL on 3.80 and an export back out; the generator's output matches it (`npm test`).
+- `examples/punk-rhythm-4cm.spec.json` is the same song for a real amp with the four-cable method: gate and Scream 808 in front of the amp, FX Loop, then a Gain block and Plate reverb in the amp's loop.
 
 Run `npm test` after changing the generator.

@@ -48,3 +48,18 @@ test('rejects specs the unit cannot load', () => {
   assert.throws(() => build({ name: 'A name that is far too long' }), /limit is 16/);
   assert.throws(() => build({ snapshots: [{}, {}, {}, {}, {}] }), /limit is 4/);
 });
+
+test('matches what HX Edit 3.80 exports after importing the generated file', () => {
+  const exported = read('examples/punk-rhythm.hx-edit-3.80-export.hlx');
+  const { preset } = build(read('examples/punk-rhythm.spec.json'));
+  // HX Edit writes values as 32-bit floats (0.2 -> 0.20000004768371582), so compare to 6 places.
+  const f32 = (k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
+  const strip = (p) => { const c = JSON.parse(JSON.stringify(p), f32); c.data.meta = {}; return c; };
+  assert.deepStrictEqual(strip(preset), strip(exported));
+});
+
+test('four-cable preset uses the FX Loop block', () => {
+  const { preset } = build(read('examples/punk-rhythm-4cm.spec.json'));
+  assert.strictEqual(preset.data.tone.dsp0.block2['@model'], 'HD2_FXLoopMono1');
+  assert.strictEqual(preset.data.tone.dsp0.block2['@type'], 7);
+});

@@ -3,6 +3,7 @@
 Read this before writing or editing a preset file by hand. To make one, use the generator described in `hlx-generator.md` instead; it applies every rule below.
 
 What this is based on:
+- A generated preset imported into Jeremy's HX Stomp XL on firmware 3.80 and exported back out of HX Edit unchanged (`examples/punk-rhythm.hx-edit-3.80-export.hlx`).
 - An HX Stomp XL preset exported by HX Edit 3.15 and shared on CustomTone (`patches/OffspringGoneAwa.hlx`). The generator rebuilds it field for field (see `scripts/hlx.test.js`).
 - Helix Floor exports and per-model block exports published in [sensorium/phelix](https://github.com/sensorium/phelix), used for model ids, parameter names, defaults and ranges.
 - The HX Stomp XL owner's manual for the limits.
@@ -80,6 +81,7 @@ Up to eight processing blocks, named `block0` upward. Each one:
 | `@bypassvolume` | Amps only, 1 |
 | `@mic` | Legacy cabs only (pre-3.50 ids like `HD2_Cab4X12CaliV30`): mic number |
 | `@favorite` | HX Edit favorite marker; optional |
+| `@snapshot_disable` | (in `controller` entries) `false`; written by 3.80 exports, not 3.15 |
 | everything else | The model's parameters, by name |
 
 Type 3 (amp plus cab in one block) points at a separate `cab0` object with `@cab`. The sample uses type 1 with a separate cab block, and so does the generator, because it is simpler and costs the same block count on the XL. Newer cab ids (`HD2_CabMicIr_*`, firmware 3.50 and later) take `Mic`, `Angle`, `Position` and `Distance` as parameters instead of `@mic`.
@@ -158,8 +160,12 @@ On the HX Stomp XL the snapshot controller is **12**. Helix Floor uses 19 for th
 
 The cursor fields only choose which block HX Edit selects when the preset opens. `@guitarinputZ` 0 is In-Z Auto.
 
+### FX Loop block
+
+`HD2_FXLoopMono1`, `@type` 7, with `Send` and `Return` trims in dB, `Mix` 0 to 1 and `@trails`. Seen in an HX Stomp export on 3.80; it is the block the four-cable method needs. The stereo and right-side loop ids are *unverified*.
+
 ## What the generator does not cover yet
 
-- A second path (path B), amp+cab type 3 blocks, IR blocks, FX Loop blocks.
+- A second path (path B), amp+cab type 3 blocks, IR blocks.
 - Footswitch and expression pedal assignments. Set those on the unit or in HX Edit after import.
 - Models missing from `model-catalog.json`. The catalog came from Helix Floor exports, so it holds most but not all models, and it does not say which firmware added each one.
