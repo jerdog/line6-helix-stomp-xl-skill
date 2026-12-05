@@ -1,0 +1,22 @@
+{
+  "name": "Punk Rhythm",
+  "firmware": "3.80",
+  "tempo": 160,
+  "snapshots": [
+    { "name": "Verse" },
+    { "name": "Chorus" },
+    { "name": "Lead" },
+    { "name": "Clean" }
+  ],
+  "blocks": [
+    { "model": "HD2_GateHorizonGate", "params": { "Sensitivity": 0.5 } },
+    { "model": "HD2_DistScream808", "on": [true, true, true, false],
+      "params": { "Gain": 0.2, "Tone": 0.5, "Level": 0.6 } },
+    { "model": "HD2_AmpCaliRectifire",
+      "params": { "Bass": 0.5, "Mid": 0.5, "Treble": 0.6, "Presence": 0.5, "Master": 0.5 },
+      "snapshotParams": { "Drive": [0.5, 0.5, 0.55, 0.15], "ChVol": [0.5, 0.5, 0.5, 0.5] } },
+    { "model": "HD2_CabMicIr_4x12CaliV30" },
+    { "model": "HD2_VolPanGain", "snapshotParams": { "Gain": [0, 2, 3, 0] } },
+    { "model": "HD2_ReverbPlate", "params": { "Mix": 0.15 } }
+  ]
+}
