@@ -41,13 +41,22 @@ const srv = http.createServer((req, res) => {
   check(/Connected\. 128 presets/.test(await page.textContent('#status')), `status: ${await page.textContent('#status')}`);
   check((await page.locator('#presets > li').count()) === 128, 'list shows 128 presets');
 
-  await page.locator('#presets > li').first().locator('button').click();
+  await page.locator('#presets > li').first().locator('> button').click();
   await page.waitForSelector('.detail ul li', { timeout: 10000 });
   const detail = await page.textContent('.detail');
   console.log('     detail:', detail);
   check(/Teemah!/.test(detail) && /BPM/.test(detail), 'preset detail shows block names from the model table');
 
-  await page.locator('#presets > li').nth(5).locator('button').click();
+  const [hlxDl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.locator('.detail button', { hasText: 'Save as .hlx' }).first().click()]);
+  const hlxFile = path.join(require('os').tmpdir(), hlxDl.suggestedFilename());
+  await hlxDl.saveAs(hlxFile);
+  const hlx = JSON.parse(fs.readFileSync(hlxFile, 'utf8'));
+  const blocks = Object.keys(hlx.data.tone.dsp0).filter((k) => /^block\d/.test(k));
+  console.log('     hlx:', hlxDl.suggestedFilename(), blocks.map((k) => hlx.data.tone.dsp0[k]['@model']).join(', '));
+  check(hlx.schema === 'L6Preset' && hlx.data.device === 2162699 && blocks.length > 0 && /\.hlx$/.test(hlxDl.suggestedFilename()), 'Save as .hlx downloads an HX Stomp XL preset');
+  check(/Saved .*\.hlx/.test(await page.textContent('#status')), `status after save: ${await page.textContent('#status')}`);
+
+  await page.locator('#presets > li').nth(5).locator('> button').click();
   await page.waitForTimeout(300);
   await page.waitForFunction(() => /Nothing stored/.test(document.querySelectorAll('.detail')[1]?.textContent ?? ''), null, { timeout: 10000 });
   check(true, 'empty slot reported as nothing stored');
@@ -70,8 +79,8 @@ const srv = http.createServer((req, res) => {
   check(ops.every((o) => [0, 1, 4, 254].includes(o)), `only read ops reached the pedal: ${ops}`);
   check((await page.evaluate(() => window.__pedal.beats ?? 0)) > 0, 'keepalives reached the pedal');
 
-  await page.locator('#presets > li').first().locator('button').click(); // close
-  await page.locator('#presets > li').first().locator('button').click(); // reopen
+  await page.locator('#presets > li').first().locator('> button').click(); // close
+  await page.locator('#presets > li').first().locator('> button').click(); // reopen
   await page.screenshot({ path: process.argv[3] || '/tmp/shot.png' });
   await page.click('#connect');
   await page.waitForFunction(() => /Disconnected/.test(document.getElementById('status').textContent), null, { timeout: 10000 });

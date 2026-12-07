@@ -4,12 +4,17 @@ A web app that talks to the HX Stomp XL over USB from Chrome on Android, using W
 Live at https://stomp-xl-link.pages.dev.
 
 It is **read-only** so far. It connects, lists the presets, shows what is in any preset (blocks,
-tempo, snapshots), and backs up every stored preset to one file on the phone. Presets are read in
+tempo, snapshots), saves any preset as an HX Edit `.hlx` file, and backs up every stored preset
+to one file on the phone. Presets are read in
 place (op 4), so the pedal keeps playing whatever it is on. It never sends a select, save, write or
 firmware command; the simulated-pedal tests fail if one is sent.
 
 Status: phase 1 (connect and list) verified on a Pixel and Stomp XL fw 3.80, Dec 7 2026.
-Phase 3a (browse and back up) is tested against a simulated pedal using real XL captures.
+Phase 3a (browse and back up) verified on the same rig, Dec 7 2026 (all 128 presets).
+Phase 3b (`.hlx` export): the converter reproduces HX Edit 3.82's own export of the same presets
+for all 116 presets that were unchanged between the phone backup and the HX Edit export, apart
+from HX Edit's editor state (cursor position, toe switch). Importing a generated `.hlx` into HX
+Edit is not yet tested.
 
 ## Try it on your phone
 
@@ -41,7 +46,10 @@ because localhost counts as a secure address.
 | `src/msgpack.js` | Small MessagePack codec |
 | `src/models.js` | Looks up model names in `data/helix-models.json` |
 | `src/backup.js` | The backup file format (`stomp-xl-link-backup` v1: each stored preset's raw stream, base64) |
-| `data/helix-models.json` | Wire model index to `.hlx` model id, parameter order and display name, derived from HX Edit 3.82's `Helix.sym` and `.models` files. Line 6 data. |
+| `src/hlx.js` | Converts a preset read from the pedal into the `.hlx` JSON HX Edit writes |
+| `tools/backup-to-hlx.mjs` | Turns a backup file into one `.hlx` per stored preset (`node tools/backup-to-hlx.mjs backup.json out/`) |
+| `tools/compare-hls.mjs` | Checks the converter: compares a backup with an HX Edit setlist export taken at the same time |
+| `data/helix-models.json` | Wire model index to `.hlx` model id, parameter order and display name, plus the defaults HX Edit writes for parameters the pedal does not send (`hidden`). Derived from HX Edit 3.82's `Helix.sym` and `.models` files. Line 6 data. |
 | `test/` | Unit tests against real HX Edit frames, plus a simulated pedal |
 
 ```sh
@@ -53,4 +61,7 @@ node test/browser-e2e.cjs . shot.png   # runs the real page against a mocked Web
 
 The protocol is ported from [fretwire](https://github.com/e-tex/fretwire) (Apache-2.0 OR MIT),
 which recovered it from USB captures of HX Edit. The test captures in `test/captures` are fretwire's.
+The `.hlx` converter follows [TonePush](https://github.com/crmne/tonepush) (MIT), whose
+`write.rs` and `preset.rs` documented the slot layout, the paired cab and the assignment keys;
+TonePush also found the status-channel acknowledgement the session sends.
 The model table is derived from Line 6's HX Edit. Not affiliated with or endorsed by Line 6.
