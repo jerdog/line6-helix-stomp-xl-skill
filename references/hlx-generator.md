@@ -44,7 +44,8 @@ If the skill runs where code cannot be run, write the preset JSON directly follo
 | `blocks[].params` | Fixed values. Anything left out uses the model's default from the catalog |
 | `blocks[].on` | `true`/`false` for all snapshots, or one value per snapshot. Default on |
 | `blocks[].snapshotParams` | Parameters that change per snapshot, one value per snapshot. These are assigned to the snapshot controller automatically |
-| `blocks[].controllerAssign` | Fixed hardware controller per parameter, e.g. `{ "Pedal": 2 }` assigns a wah Position to EXP Pedal 2 (verified from an HX Edit export). Footswitch codes are not yet verified |
+| `blocks[].controllerAssign` | Fixed hardware controller per parameter, e.g. `{ "Pedal": 2 }` assigns a wah Position to EXP Pedal 2 (verified from an HX Edit export). |
+| `blocks[].footswitch` | Footswitch assignment for the block's bypass: `{ "index": 1, "label": "Scream 808" }` (index = footswitch number; optional `ledcolor`, `momentary`). Verified from an HX Edit export |
 | `blocks[].stereo`, `trails` | Override the model's mono/stereo or trails setting |
 | `blocks[].attrs` | Extra `@` attributes, for example `{ "mic": 6 }` on a legacy cab |
 | `inputGate` | The Input block's own gate. Leave it off when a Horizon Gate block is used |

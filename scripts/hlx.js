@@ -89,6 +89,7 @@ function build(spec, opts = {}) {
 
   const dsp0 = {};
   const controller = {};
+  const footswitch = {};
   const snapBlocks = Array.from({ length: device.maxSnapshots }, () => ({}));
   const snapCtl = Array.from({ length: device.maxSnapshots }, () => ({}));
   let snapParamCount = 0;
@@ -165,6 +166,18 @@ function build(spec, opts = {}) {
         snapCtl[s][key][p] = { '@fs_enabled': false, '@value': block[p] };
       }
     }
+    // Footswitch assignment (verified from an HX Edit export): { index: 1..8, label, ledcolor, momentary }.
+    if (b.footswitch) {
+      const f = b.footswitch;
+      footswitch[key] = {
+        '@fs_label': f.label ?? b.model.replace(/^HD2_/, ''),
+        '@fs_enabled': true,
+        '@fs_index': f.index,
+        '@fs_ledcolor': f.ledcolor ?? 13676288,
+        '@fs_primary': true,
+        '@fs_momentary': Boolean(f.momentary),
+      };
+    }
     dsp0[key] = block;
   });
   if (snapParamCount > MAX_SNAPSHOT_PARAMS) errors.push(`${snapParamCount} snapshot-controlled parameters; the limit is ${MAX_SNAPSHOT_PARAMS}`);
@@ -188,6 +201,7 @@ function build(spec, opts = {}) {
 
   const tempo = spec.tempo ?? 120;
   const tone = {
+    ...(Object.keys(footswitch).length ? { footswitch: { dsp0: footswitch } } : {}),
     controller: Object.keys(controller).length ? { dsp0: controller } : {},
     dsp0,
     dsp1: {},
