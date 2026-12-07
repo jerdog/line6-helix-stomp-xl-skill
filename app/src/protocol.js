@@ -196,7 +196,7 @@ export function parsePresetList(stream) {
     let name = '';
     if (entry instanceof Map && entry.size) {
       const inner = [...entry.values()][0];
-      if (inner instanceof Map && typeof inner.get(K_NAME) === 'string') name = inner.get(K_NAME);
+      if (inner instanceof Map && typeof inner.get(K_NAME) === 'string') name = inner.get(K_NAME).replace(/\0+$/, "");
     }
     return { slot, name };
   });

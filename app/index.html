@@ -84,7 +84,8 @@
 import { Transport, Session } from './src/session.js';
 import { webUsbAvailable, pickDevice, describe, openIo } from './src/webusb.js';
 import { slotLabel, summarizePreset } from './src/protocol.js';
-import { loadModels, modelAt } from './src/models.js';
+import { loadModels, modelAt, modelTable } from './src/models.js';
+import { toHlx, hlxFileName, presetFirmware } from './src/hlx.js';
 import { makeBackup } from './src/backup.js';
 
 const $ = (id) => document.getElementById(id);
@@ -183,14 +184,30 @@ async function toggleDetail(p, li) {
   try {
     let r = cache.get(p.slot);
     if (!r) { busy = true; r = await session.readPreset(p.slot); cache.set(p.slot, r); }
-    box.replaceChildren(...describePreset(r));
+    box.replaceChildren(...describePreset(r, p));
   } catch (e) {
     box.textContent = `Could not read it: ${e.message}`;
     log(`ERROR reading ${p.slot}: ${e.message}`);
   } finally { busy = false; }
 }
 
-function describePreset(r) {
+function saveHlx(r, p) {
+  const table = modelTable();
+  if (!table) { status('The model table has not loaded yet. Try again in a moment.', 'err'); return; }
+  // The newest firmware any read preset was saved with stands in for the
+  // pedal's own, which is what HX Edit writes.
+  let deviceVersion = 0;
+  for (const c of cache.values()) if (!c.empty) deviceVersion = Math.max(deviceVersion, presetFirmware(c.preset) ?? 0);
+  const { hlx, warnings } = toHlx(r.preset, table, { name: p.name.replace(/\0+$/, ''), deviceVersion: deviceVersion || undefined });
+  for (const w of warnings) log(`hlx ${slotLabel(p.slot)}: ${w}`);
+  download(hlxFileName(p.name, slotLabel(p.slot)), JSON.stringify(hlx, null, 2), 'application/octet-stream');
+  log(`hlx: saved ${slotLabel(p.slot)} ${p.name} (${warnings.length} warnings)`);
+  status(warnings.length
+    ? `Saved ${p.name}.hlx to Downloads with ${warnings.length} note(s) about parts that may not match HX Edit. See the technical log.`
+    : `Saved ${p.name}.hlx to Downloads. Import it in HX Edit or keep it as a backup.`, 'ok');
+}
+
+function describePreset(r, p) {
   if (r.empty) return [el('div', { textContent: 'Nothing stored in this slot (it shows as New Preset on the pedal).' })];
   const s = summarizePreset(r.preset);
   const out = [];
@@ -203,6 +220,9 @@ function describePreset(r) {
   out.push(ul);
   const snaps = s.snapshots.filter(Boolean);
   if (snaps.length) out.push(el('div', { textContent: `Snapshots: ${snaps.join(' · ')}`, style: 'margin-top:6px;color:var(--dim)' }));
+  const save = el('button', { className: 'secondary', textContent: 'Save as .hlx' });
+  save.addEventListener('click', (e) => { e.stopPropagation(); saveHlx(r, p); });
+  out.push(el('div', { className: 'row' }, save));
   return out;
 }
 

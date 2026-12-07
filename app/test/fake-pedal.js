@@ -42,9 +42,14 @@ export class FakePedal {
       }),
     };
   }
+  /** An unsolicited status-channel notification, as when a knob is turned on the pedal. */
+  notify(body) {
+    this.push({ src: CHANNEL.STATUS[1], dst: CHANNEL.STATUS[0], seq: 9, cmd: CMD.OPEN, arg: 0, body });
+  }
   kill() { this.dead = true; if (this.waiting) { const w = this.waiting; this.waiting = null; w(); } }
   handle(f) {
     if (f.cmd === CMD.IDLE) { this.beats = (this.beats ?? 0) + 1; return; }
+    if (f.cmd === CMD.CHUNK && f.src === CHANNEL.STATUS[0]) (this.statusAcks ??= []).push(f.arg);
     if (f.cmd === CMD.HANDSHAKE && f.body.length === 0) { this.closed.push(f.src); return this.reply(f, new Uint8Array()); }
     if (f.cmd === CMD.HANDSHAKE) return this.reply(f, Uint8Array.of(0, 2, 0, 0));
     if (f.cmd === CMD.OPEN && f.body.length === 9) {

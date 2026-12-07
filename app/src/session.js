@@ -11,6 +11,7 @@ import {
 const READ_TIMEOUT = 3000;
 const MAX_SKIP = 64;
 const CLOSE_ACK_WAIT = 300;
+const ACK_BASE = 0x1000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,6 +24,7 @@ export class Transport {
     this.log = log;
     this.queue = [];
     this.waiters = [];
+    this.rx = {}; // host channel id -> body bytes received (the acknowledgement the device expects)
     this.running = true;
     this.readError = null;
     this.pump = this.#readLoop();
@@ -48,6 +50,7 @@ export class Transport {
       }
       for (const f of frames) {
         if (f.cmd !== CMD.IDLE) this.log(`IN  ${chan(f.src)}→ seq ${f.seq} cmd ${f.cmd} arg ${f.arg.toString(16)} body ${f.body.length}B ${hex(f.body, 32)}`);
+        if (f.cmd !== CMD.HANDSHAKE && f.body.length) this.rx[f.dst] = (this.rx[f.dst] ?? 0) + f.body.length;
         this.queue.push(f);
       }
       const w = this.waiters.splice(0);
@@ -117,12 +120,19 @@ export class Session {
     this.t = transport;
     this.log = log;
     this.seq = {};
-    this.arg = {};
     this.txn = 0;
     this.closed = false;
     this.busy = Promise.resolve();
+    this.acked = {};
     this.keepaliveTimer = null;
   }
+
+  /**
+   * Every frame we send carries, in its arg field, 0x1000 plus the body bytes received on that
+   * channel so far. The device paces its notifications by it: unacknowledged past ~4 KB, it goes
+   * silent on the status channel until its power is pulled (TonePush PROTOCOL.md).
+   */
+  #ack(src) { return (ACK_BASE + (this.t.rx[src] ?? 0)) >>> 0; }
 
   #nextSeq(src) { const v = this.seq[src] ?? 0; this.seq[src] = (v + 1) & 0xff; return v; }
   #bumpTxn() { this.txn = (this.txn + 1) & 0xffff; return this.txn; }
@@ -135,9 +145,9 @@ export class Session {
   }
 
   async #channelRequest([src, dst], cmd, body, accept) {
-    const frame = { src, dst, seq: this.#nextSeq(src), cmd, arg: this.arg[src] ?? 0, body };
+    const frame = { src, dst, seq: this.#nextSeq(src), cmd, arg: this.#ack(src), body };
     const reply = await this.t.request(frame, { accept });
-    this.arg[src] = ((this.arg[src] ?? 0) + reply.body.length) >>> 0;
+    this.acked[src] = frame.arg;
     return reply;
   }
 
@@ -149,6 +159,7 @@ export class Session {
   handshake() {
     return this.#exclusive(async () => {
       await this.t.drainWire(120, 64);
+      this.t.rx = {};
       let model = null;
       for (const f of handshakeFrames()) {
         const reply = await this.t.request(f);
@@ -156,7 +167,9 @@ export class Session {
         if (!model && s && /^P\d\d/.test(s)) model = s;
       }
       this.seq = { ...AFTER_HANDSHAKE.seq };
-      this.arg = { ...AFTER_HANDSHAKE.arg };
+      for (const [src, arg] of Object.entries(AFTER_HANDSHAKE.arg)) {
+        if (this.#ack(+src) !== arg) this.log(`note: channel ${(+src).toString(16)} ack ${this.#ack(+src).toString(16)}, HX Edit's capture has ${arg.toString(16)}`);
+      }
       return model;
     });
   }
@@ -170,10 +183,17 @@ export class Session {
     this.keepaliveTimer = setInterval(() => {
       if (this.closed) return;
       this.#exclusive(async () => {
-        for (const [src, dst] of [CHANNEL.STATUS, CHANNEL.EDIT, CHANNEL.PRIMARY]) {
-          await this.t.send({ src, dst, seq: this.#nextSeq(src), cmd: CMD.IDLE, arg: this.arg[src] ?? 0, body: new Uint8Array() });
-        }
         await this.t.drainWire(15, 64);
+        for (const [src, dst] of [CHANNEL.STATUS, CHANNEL.EDIT, CHANNEL.PRIMARY]) {
+          await this.t.send({ src, dst, seq: this.#nextSeq(src), cmd: CMD.IDLE, arg: this.#ack(src), body: new Uint8Array() });
+        }
+        // The status channel only counts explicit ACK frames (cmd 0x08), not a keepalive's header.
+        const [src, dst] = CHANNEL.STATUS;
+        if (this.acked[src] !== this.#ack(src)) {
+          const arg = this.#ack(src);
+          await this.t.send({ src, dst, seq: this.#nextSeq(src), cmd: CMD.CHUNK, arg, body: new Uint8Array() });
+          this.acked[src] = arg;
+        }
       }).catch((e) => this.log(`keepalive failed: ${e.message}`));
     }, intervalMs);
   }
@@ -262,7 +282,7 @@ export class Session {
       if (this.closed) return;
       this.closed = true;
       for (const [src, dst] of [CHANNEL.STATUS, CHANNEL.EDIT, CHANNEL.PRIMARY]) {
-        const frame = { src, dst, seq: this.#nextSeq(src), cmd: CMD.HANDSHAKE, arg: this.arg[src] ?? 0, body: new Uint8Array() };
+        const frame = { src, dst, seq: this.#nextSeq(src), cmd: CMD.HANDSHAKE, arg: this.#ack(src), body: new Uint8Array() };
         try {
           await this.t.request(frame, { timeout: CLOSE_ACK_WAIT });
         } catch {
