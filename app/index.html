@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16181d">
+<title>Stomp XL link test</title>
+<style>
+  :root { color-scheme: dark; --bg: #16181d; --card: #20232b; --line: #2f333d; --text: #e8e9ec; --dim: #9aa0ab; --accent: #e5484d; --ok: #3dd68c; --warn: #f5a524; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  p.sub { color: var(--dim); margin: 0 0 20px; font-size: .95rem; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 14px 18px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; width: 100%; font-size: 1.05rem; }
+  button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); padding: 10px 14px; font-size: .9rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 16px; }
+  .status { display: flex; gap: 10px; align-items: center; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.err { background: var(--accent); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: .95rem; }
+  dt { color: var(--dim); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  ol { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 18px; font-size: .92rem; }
+  ol li { padding: 3px 0; break-inside: avoid; display: flex; gap: 8px; }
+  ol li span.n { color: var(--dim); font-variant-numeric: tabular-nums; width: 2.6em; flex: none; }
+  ol li.empty { color: var(--dim); }
+  @media (max-width: 380px) { ol { columns: 1; } }
+  details summary { cursor: pointer; color: var(--dim); }
+  pre { white-space: pre-wrap; word-break: break-all; font: 11px/1.4 ui-monospace, Menlo, monospace; color: var(--dim); max-height: 50vh; overflow: auto; margin: 10px 0 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .note { font-size: .85rem; color: var(--dim); margin-top: 18px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Stomp XL link test</h1>
+  <p class="sub">Connects to the pedal over USB, reads its preset list, then disconnects. It only reads. Nothing on the pedal is changed.</p>
+
+  <button id="go" class="primary">Connect and read presets</button>
+
+  <div class="card status"><span id="dot" class="dot"></span><span id="status">Plug the Stomp XL into this phone, then tap the button.</span></div>
+
+  <div id="deviceCard" class="card hidden">
+    <dl id="device"></dl>
+  </div>
+
+  <div id="presetCard" class="card hidden">
+    <ol id="presets"></ol>
+  </div>
+
+  <div class="card">
+    <details id="logBox">
+      <summary>Technical log</summary>
+      <div class="row">
+        <button id="copyLog" class="secondary">Copy log</button>
+        <button id="saveLog" class="secondary">Download log</button>
+      </div>
+      <pre id="log"></pre>
+    </details>
+  </div>
+
+  <p class="note">Close HX Edit on any computer the pedal is connected to first. Needs Chrome on Android (or desktop Chrome/Edge) and an HTTPS address.</p>
+</main>
+
+<script type="module">
+import { Transport, Session } from './src/session.js';
+import { webUsbAvailable, pickDevice, describe, openIo } from './src/webusb.js';
+import { slotLabel } from './src/protocol.js';
+
+const $ = (id) => document.getElementById(id);
+const lines = [];
+function log(msg) {
+  const line = `${new Date().toISOString().slice(11, 23)} ${msg}`;
+  lines.push(line);
+  $('log').textContent = lines.slice(-600).join('\n');
+}
+function status(text, state = '') {
+  $('status').textContent = text;
+  $('dot').className = 'dot ' + state;
+  log(`[status] ${text}`);
+}
+function showDevice(rows) {
+  $('device').innerHTML = '';
+  for (const [k, v] of rows) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    $('device').append(dt, dd);
+  }
+  $('deviceCard').classList.remove('hidden');
+}
+
+log(`user agent: ${navigator.userAgent}`);
+if (!webUsbAvailable()) {
+  status(window.isSecureContext ? 'This browser has no WebUSB. Use Chrome on Android.' : 'WebUSB needs an HTTPS address. Open this page over https.', 'err');
+  $('go').disabled = true;
+}
+
+$('go').addEventListener('click', async () => {
+  $('go').disabled = true;
+  $('presetCard').classList.add('hidden');
+  let io, session, transport;
+  try {
+    status('Pick the HX Stomp XL in the dialog…', 'busy');
+    const device = await pickDevice();
+    const d = describe(device);
+    log(`device: ${d.name} pid ${d.pid} product "${d.product}"`);
+    if (!d.supported) log('warning: this is not a device the test was written for');
+
+    status('Opening USB connection…', 'busy');
+    io = await openIo(device, log);
+    transport = new Transport(io, log);
+    session = new Session(transport, log);
+
+    status('Handshaking with the pedal…', 'busy');
+    const t0 = performance.now();
+    const model = await session.handshake();
+    log(`handshake done in ${Math.round(performance.now() - t0)} ms, model "${model}"`);
+    showDevice([
+      ['Device', d.name],
+      ['USB product id', d.pid],
+      ['Reports itself as', model ?? 'no model string seen'],
+      ['Matches expected', d.expectedModel && model ? (model.startsWith(d.expectedModel) ? 'yes' : `no (expected ${d.expectedModel})`) : 'unknown'],
+    ]);
+
+    status('Reading preset list…', 'busy');
+    const t1 = performance.now();
+    const presets = await session.listPresets(0);
+    log(`read ${presets.length} presets in ${Math.round(performance.now() - t1)} ms`);
+    const ol = $('presets');
+    ol.innerHTML = '';
+    for (const p of presets) {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = slotLabel(p.slot);
+      const name = document.createElement('span'); name.textContent = p.name || '(empty)';
+      if (!p.name || p.name === 'New Preset') li.className = 'empty';
+      li.append(n, name);
+      ol.append(li);
+    }
+    $('presetCard').classList.remove('hidden');
+    status(`Connected and read ${presets.length} presets. Disconnecting…`, 'busy');
+    await session.close();
+    status(`Success: read ${presets.length} presets and disconnected cleanly.`, 'ok');
+  } catch (e) {
+    log(`ERROR: ${e.name}: ${e.message}`);
+    if (e.name === 'NotFoundError') status('No device picked. Is the pedal plugged in and powered on?', 'err');
+    else if (e.name === 'SecurityError' || /claim/i.test(e.message)) status(`Android would not hand over the pedal's control interface: ${e.message}`, 'err');
+    else status(`Failed: ${e.message}. Open the technical log and copy it.`, 'err');
+    if (session && !session.closed) { try { await session.close(); } catch {} }
+    $('logBox').open = true;
+  } finally {
+    if (transport) await transport.stop();
+    if (io) await io.close();
+    $('go').disabled = !webUsbAvailable();
+  }
+});
+
+$('copyLog').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('copyLog').textContent = 'Copied'; }
+  catch { $('copyLog').textContent = 'Copy failed, use Download'; }
+  setTimeout(() => ($('copyLog').textContent = 'Copy log'), 2000);
+});
+$('saveLog').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain' }));
+  a.download = `stomp-link-log-${Date.now()}.txt`;
+  a.click();
+});
+</script>
+</body>
+</html>
