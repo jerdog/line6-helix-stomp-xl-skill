@@ -147,6 +147,24 @@ function build(spec, opts = {}) {
       block[p] = values[current];
       snapParamCount++;
     }
+    // Fixed hardware controller assignments: { Param: controllerNumber }.
+    // Verified from HX Edit export: Wah "Pedal" -> EXP Pedal 2 is controller 2.
+    for (const [p, ctlNum] of Object.entries(b.controllerAssign || {})) {
+      if (entry && !(p in catParams)) { errors.push(`${b.model} has no parameter "${p}"`); continue; }
+      if (controller[key] && controller[key][p]) { errors.push(`${b.model}.${p}: already snapshot-controlled`); continue; }
+      const range = catParams[p];
+      controller[key] = controller[key] || {};
+      controller[key][p] = {
+        '@controller': ctlNum,
+        '@min': range && typeof range[1] === 'number' ? range[1] : 0,
+        '@max': range && typeof range[2] === 'number' ? range[2] : 1,
+        ...(newer ? { '@snapshot_disable': false } : {}),
+      };
+      for (let s = 0; s < nSnap; s++) {
+        snapCtl[s][key] = snapCtl[s][key] || {};
+        snapCtl[s][key][p] = { '@fs_enabled': false, '@value': block[p] };
+      }
+    }
     dsp0[key] = block;
   });
   if (snapParamCount > MAX_SNAPSHOT_PARAMS) errors.push(`${snapParamCount} snapshot-controlled parameters; the limit is ${MAX_SNAPSHOT_PARAMS}`);
