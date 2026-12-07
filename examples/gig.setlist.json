@@ -1,0 +1,8 @@
+{
+  "base": "backup.hls",
+  "startSlot": "31A",
+  "presets": [
+    "punk-rhythm-4cm.spec.json",
+    { "file": "punk-rhythm-4cm.hlx", "name": "Encore" }
+  ]
+}

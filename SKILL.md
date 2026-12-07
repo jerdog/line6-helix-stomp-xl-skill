@@ -7,7 +7,7 @@ metadata:
 
 # HX Stomp Setlist Assistant
 
-Helps with seven things: knowing which guitar and pickups are in play, building song-by-song presets for the HX Stomp XL, assigning snapshots, choosing the right guitar for each song, ordering a setlist to cut swaps and retunes, exporting a printable rehearsal sheet, and writing preset files that load in HX Edit. Everything is tuned to the user's actual guitars, amp and signal chain, which the skill learns on first use and keeps in memory.
+Helps with eight things: knowing which guitar and pickups are in play, building song-by-song presets for the HX Stomp XL, assigning snapshots, choosing the right guitar for each song, ordering a setlist to cut swaps and retunes, exporting a printable rehearsal sheet, writing preset files that load in HX Edit, and packing them into a setlist file (.hls) for the whole unit. Everything is tuned to the user's actual guitars, amp and signal chain, which the skill learns on first use and keeps in memory.
 
 ## 0. First use: build the user's profile in memory
 
@@ -96,6 +96,14 @@ The skill can write an HX Stomp XL preset file that imports in HX Edit, and read
 - Model ids and parameter ranges are in `references/model-catalog.json`. Use only ids listed there, and say so if a model the user wants is missing.
 - Footswitch and expression pedal assignments are not written to the file; tell the user to set them after import.
 - Until the user has confirmed a generated file loads on their unit, say that the format is reverse-engineered and ask them to check it.
+
+## 8. Setlist files (.hls)
+
+HX Edit's File > Export Setlist and Import Setlist move all 128 presets at once as a `.hls` file. The format is in `references/hls-format.md`; the tool is `scripts/hls.js`.
+- To read one the user uploads: `node scripts/hls.js list <file>` for slots and names, `unpack <file> -o dir` for one `.hlx` per slot (then `hlx.js inspect` any of them).
+- To build one for a gig: ask for a fresh Export Setlist backup, write a manifest with that backup as `base` and the song presets (`.hlx` files or specs) in setlist order from a `startSlot`, and run `node scripts/hls.js pack gig.json -o "Gig.hls"`. Using the backup as `base` keeps every other slot as it is on the unit. Check the result with `list`.
+- Import replaces every preset on the unit, so always tell the user to export a backup first and keep it. For one or two presets, suggest File > Import Preset into a slot instead.
+- Until the user confirms a generated `.hls` imports on their unit, say that the setlist format is reverse-engineered and unverified on import.
 
 ## Answering style
 

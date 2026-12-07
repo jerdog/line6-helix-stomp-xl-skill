@@ -25,7 +25,7 @@ Read this before promising a chain or a snapshot layout. Verify against Line 6's
 
 ## Presets (from the HX Stomp XL owner's manual the user supplied)
 
-- The XL stores 128 presets, shown as 32 banks of four (01A to 32D), or numbered 000 to 127 if Global Settings > Preferences > Preset Number is changed. The manual has no setlist feature, so do not tell the user to build a setlist. Put a set's presets in consecutive slots in song order and step through them with the preset footswitches.
+- The XL stores 128 presets, shown as 32 banks of four (01A to 32D), or numbered 000 to 127 if Global Settings > Preferences > Preset Number is changed. The XL has one setlist: all 128 presets. HX Edit's File > Export Setlist and Import Setlist save and restore all 128 at once as a `.hls` file (see `hls-format.md`); there is no second setlist to switch to on the unit. For a gig, put the set's presets in consecutive slots in song order and step through them with the preset footswitches.
 - Each preset has four snapshots, saved automatically with the preset.
 - Preset names are short, so use the song number and title or an abbreviation.
 
