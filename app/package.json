@@ -1,0 +1,10 @@
+{
+  "name": "stomp-xl-link",
+  "private": true,
+  "type": "module",
+  "description": "Phone/browser app that talks to the HX Stomp XL over USB (WebUSB). Phase 1: read-only link test.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "npx --yes http-server -p 8080 -c-1 ."
+  }
+}
