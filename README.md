@@ -7,6 +7,7 @@ A Claude skill for building Line 6 HX Stomp / HX Stomp XL presets and snapshots 
 - `references/hx-stomp-facts.md`: unit limits, presets, Global Settings, snapshots, Input and Output blocks, Horizon Gate and reverb notes.
 - `references/amp-fx-loop.md`: playing through a real amp with the four-cable method, and how to profile an amp from its manual.
 - `references/hlx-format.md`: the `.hlx` preset file format, reverse-engineered from real exports.
+- `references/hls-format.md` and `scripts/hls.js`: the `.hls` setlist file (all 128 presets) that HX Edit exports and imports; list, unpack and pack one.
 - `references/hlx-generator.md` and `scripts/hlx.js`: build a preset file from a short JSON spec, inspect an existing one, and search model ids (`references/model-catalog.json`).
 - `examples/`: specs and generated presets. `patches/`: presets downloaded from CustomTone.
 - `references/tone-families.md`, `guitar-pickup-guidance.md`, `ir-guide.md`, `rehearsal-sheet-template.md`: amp-model recipes (for going direct), pickup guidance, IR notes and a rehearsal sheet template.
@@ -23,4 +24,16 @@ node scripts/hlx.js inspect patches/OffspringGoneAwa.hlx
 npm test
 ```
 
-Import the `.hlx` in HX Edit (File > Import Preset). The format is not published by Line 6, so check a generated preset on your unit before a gig. The model catalog was built with `scripts/build-catalog.js` from HX Edit block exports published in [sensorium/phelix](https://github.com/sensorium/phelix) (GPL-3.0).
+Import the `.hlx` in HX Edit (File > Import Preset).
+
+## Setlist files
+
+```
+node scripts/hls.js list backup.hls                 # what is in each slot (01A-32D)
+node scripts/hls.js unpack backup.hls -o backup/    # one .hlx per slot + setlist.json
+node scripts/hls.js pack gig.json -o Gig.hls        # build a setlist (see references/hls-format.md)
+```
+
+File > Import Setlist in HX Edit replaces all 128 presets on the unit, so export a backup first and use it as the manifest's `base`.
+
+Line 6 does not publish either format, so check a generated preset or setlist on your unit before a gig. The model catalog was built with `scripts/build-catalog.js` from HX Edit block exports published in [sensorium/phelix](https://github.com/sensorium/phelix) (GPL-3.0).

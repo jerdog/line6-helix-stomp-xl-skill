@@ -1,10 +1,11 @@
 {
   "name": "line6-helix-stomp-xl-skill",
   "private": true,
-  "description": "Claude skill for Line 6 HX Stomp XL presets, with a .hlx preset generator",
+  "description": "Claude skill for Line 6 HX Stomp XL presets, with .hlx preset and .hls setlist tools",
   "scripts": {
     "test": "node --test scripts/*.test.js",
-    "hlx": "node scripts/hlx.js"
+    "hlx": "node scripts/hlx.js",
+    "hls": "node scripts/hls.js"
   },
   "engines": { "node": ">=18" }
 }
