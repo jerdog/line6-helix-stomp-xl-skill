@@ -80,7 +80,11 @@ Default roles unless the user has their own (check memory first):
 - S3 = lead, solo or special effect
 - S4 = spare, or a clean fallback (XL only)
 
-Use snapshots for level changes: a Gain block (or the amp model's channel volume when going direct) with a common starting point of +2 dB on S2 and +3 dB on S3, and bypass states for drives, modulation and wah. Keep the same snapshot roles in every preset so the footswitch behaves the same way song to song.
+Use snapshots for level changes: a Gain block (or the amp model's channel volume when going direct) with a starting point of +3 dB on S2 and +6 dB on S3 (steps of 2 to 3 dB are too small to hear), and bypass states for drives, modulation and wah. Keep the same snapshot roles in every preset so the footswitch behaves the same way song to song. Make snapshots audibly different: also step the drive's gain and level and bring in a delay on the lead snapshot. After building, check the differences with `inspect` and ask the user to confirm they can hear them.
+
+### Stomp-mode (stompbox) presets
+
+For patches the user wants to run like pedals, build a Stomp-mode preset: the same chain, all four snapshots identical, each toggled block assigned to a footswitch (`footswitch.index`), with the wah (if any) on by default. Use a consistent layout across such presets (for example FS1 wah, FS2 drive, FS3 delay, FS4 boost). In Stomp mode the MODE switch toggles Stomp/Preset and the footswitches toggle blocks; footswitch numbers above 4 need the 6-switch layout, so confirm with the user.
 
 ## 6. Export: rehearsal sheet
 
@@ -94,7 +98,8 @@ The skill can write an HX Stomp XL preset file that imports in HX Edit, and read
 - To make one, check the user's rig first: with a real amp, the file must be pedal-style with an FX Loop block, not amp and cab models. Then read `references/hlx-generator.md`, write a spec from the song preset and run `node scripts/hlx.js build`. Use the firmware from the user's profile (ask once if it is missing, and save it).
 - To read one the user uploads (their own or from CustomTone), run `node scripts/hlx.js inspect <file>` and describe the chain, values and snapshots in the terms of section 1. The format is in `references/hlx-format.md`.
 - Model ids and parameter ranges are in `references/model-catalog.json`. Use only ids listed there, and say so if a model the user wants is missing.
-- Footswitch and expression pedal assignments are not written to the file; tell the user to set them after import.
+- Expression pedal and footswitch assignments are written from the spec: `controllerAssign` (for example a wah's `Pedal` on EXP Pedal 2, controller 2) and `footswitch` (`index`, `label`). Both formats were verified from HX Edit 3.80 exports. Other controller numbers (EXP 1, other parameters) are unverified. If the user's pedal is on a different jack, ask them to assign one in HX Edit and export it so the number can be read.
+- To learn a new assignment, ask the user to set it on one block in HX Edit, export the preset and share it, then read the `controller` and `footswitch` sections with `inspect` or by eye.
 - Until the user has confirmed a generated file loads on their unit, say that the format is reverse-engineered and ask them to check it.
 
 ## Answering style

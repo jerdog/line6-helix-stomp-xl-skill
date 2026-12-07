@@ -127,7 +127,20 @@ A parameter only changes per snapshot if it is assigned to the snapshot controll
 } } }
 ```
 
-On the HX Stomp XL the snapshot controller is **12**. Helix Floor uses 19 for the same thing, so do not copy controller numbers between devices. `@min`/`@max` are the parameter's range. Up to 64 parameters per preset can be snapshot-controlled. Other controller numbers (expression pedals, footswitches) were not in the sample and are *unverified*.
+On the HX Stomp XL the snapshot controller is **12**. Helix Floor uses 19 for the same thing, so do not copy controller numbers between devices. `@min`/`@max` are the parameter's range. Up to 64 parameters per preset can be snapshot-controlled. **Expression pedal 2** is controller **2**, verified from a 3.80 export where a wah's `Pedal` was set to EXP Pedal 2: `"Pedal": { "@controller": 2, "@min": 0, "@max": 1, "@snapshot_disable": false }`, with each snapshot's `controllers` holding a `@value` for that parameter. EXP 1 is *unverified* (probably 1).
+
+### Footswitch assignments
+
+A block's bypass can be assigned to a footswitch in `tone.footswitch` (verified from a 3.80 export):
+
+```
+"footswitch": { "dsp0": { "block1": {
+  "@fs_label": "Scream 808", "@fs_enabled": true, "@fs_index": 1,
+  "@fs_ledcolor": 13676288, "@fs_primary": true, "@fs_momentary": false
+} } }
+```
+
+`@fs_index` is the footswitch number. Other LED colour values are *unverified*.
 
 ### Snapshots: `snapshot0` to `snapshot3`
 
@@ -167,5 +180,5 @@ The cursor fields only choose which block HX Edit selects when the preset opens.
 ## What the generator does not cover yet
 
 - A second path (path B), amp+cab type 3 blocks, IR blocks.
-- Footswitch and expression pedal assignments. Set those on the unit or in HX Edit after import.
+- Expression pedals other than EXP 2, and per-footswitch settings other than index, label, colour and momentary.
 - Models missing from `model-catalog.json`. The catalog came from Helix Floor exports, so it holds most but not all models, and it does not say which firmware added each one.

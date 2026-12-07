@@ -24,6 +24,9 @@ Add the mono FX Loop block in HX Edit (Send/Return > Mono > FX Loop). Blocks bef
 - Match the volume of any channels used in a set so a channel switch does not change loudness. Shared EQ knobs interact, so change them only at a guitar swap.
 - Amp knob values are starting points set by ear. Give them per song.
 
+## Set-and-forget amp
+If the user wants to set the amp once and only use its footswitch for channels, keep all level and tone changes in the Stomp: drive Level, a Gain block, and the drive's tone control. Pick the pedal for the sound the song needs: a Tube Screamer style (Scream 808) tightens and pushes the amp; a Marshall-in-a-box (Legendary Drive, the Guv'nor) for classic Marshall crunch; an MXR Distortion+ style (Deez One Vintage) for tight punk; an OCD style (Compulsive Drive) for open, dynamic rock; a Klon style (Minotaur) for transparent grit; a Boss HM-2 style (Swedish Chainsaw) for Seattle grunge. Tell the user that drive levels differ and need one level-match against the amp, adjusted on the Stomp block, never the amp.
+
 ## Amp safety
 - Follow the amp's manual for start-up and shut-down. For valve amps this usually means: speaker connected to the right impedance, volumes at zero, power on, wait for the valves to warm up, then standby on; and standby off before power off. Never run a valve amp without a speaker load.
 - Going direct (headphones, FRFR) uses the amp-model recipes in tone-families.md instead.

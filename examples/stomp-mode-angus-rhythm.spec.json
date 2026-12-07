@@ -1,0 +1,95 @@
+{
+  "name": "Angus Rhythm",
+  "firmware": "3.80",
+  "tempo": 130,
+  "snapshots": [
+    {
+      "name": "Stomp"
+    },
+    {
+      "name": "Stomp"
+    },
+    {
+      "name": "Stomp"
+    },
+    {
+      "name": "Stomp"
+    }
+  ],
+  "blocks": [
+    {
+      "model": "HD2_GateHorizonGate",
+      "params": {
+        "Sensitivity": 0.15
+      }
+    },
+    {
+      "model": "HD2_WahChromeCustom",
+      "on": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "controllerAssign": {
+        "Pedal": 2
+      },
+      "footswitch": {
+        "index": 1,
+        "label": "Wah"
+      }
+    },
+    {
+      "model": "HD2_DistLegendaryDrive",
+      "on": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "footswitch": {
+        "index": 2,
+        "label": "Guvnor"
+      },
+      "params": {
+        "Drive": 0.3,
+        "Bass": 0.5,
+        "Middle": 0.55,
+        "Treble": 0.5,
+        "Presence": 0.5,
+        "Volume": 0.6
+      }
+    },
+    {
+      "model": "HD2_FXLoopMono1"
+    },
+    {
+      "model": "HD2_ReverbRoom",
+      "on": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "params": {
+        "Mix": 0.08
+      }
+    },
+    {
+      "model": "HD2_VolPanGain",
+      "on": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "footswitch": {
+        "index": 4,
+        "label": "Boost"
+      },
+      "params": {
+        "Gain": 4
+      }
+    }
+  ]
+}
