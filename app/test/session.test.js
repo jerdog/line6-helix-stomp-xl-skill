@@ -84,3 +84,23 @@ test('keepalive beats do not interleave with a read', async () => {
   await t.stop();
   pedal.kill();
 });
+
+test('acknowledges status-channel notifications so the pedal keeps sending them', async () => {
+  const pedal = new FakePedal(names);
+  const t = new Transport(pedal.io());
+  const s = new Session(t);
+  await s.handshake();
+  s.startKeepalive(5);
+  for (let i = 0; i < 3; i++) pedal.notify(new Uint8Array(21).fill(i + 1));
+  await new Promise((r) => setTimeout(r, 60));
+  // status identity reply is 9 bytes (fake: 15 incl. "P36"), plus 3 x 21 of notifications
+  const expected = 0x1000 + t.rx[CHANNEL.STATUS[0]];
+  assert.equal(t.rx[CHANNEL.STATUS[0]] >= 63, true);
+  assert.equal(pedal.statusAcks.at(-1), expected, 'latest ACK covers every byte received');
+  const n = pedal.statusAcks.length;
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(pedal.statusAcks.length, n, 'no repeat ACK when nothing new arrived');
+  await s.close();
+  await t.stop();
+  pedal.kill();
+});
