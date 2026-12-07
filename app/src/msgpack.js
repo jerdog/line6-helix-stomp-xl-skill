@@ -26,6 +26,13 @@ function write(out, v) {
     else out.push(0xda, b.length >> 8, b.length & 0xff);
     out.push(...b); return;
   }
+  if (v instanceof Uint8Array) {
+    if (v.length < 0x100) out.push(0xc4, v.length);
+    else if (v.length < 0x10000) out.push(0xc5, v.length >> 8, v.length & 0xff);
+    else out.push(0xc6, (v.length >>> 24) & 0xff, (v.length >>> 16) & 0xff, (v.length >>> 8) & 0xff, v.length & 0xff);
+    for (const b of v) out.push(b);
+    return;
+  }
   if (Array.isArray(v)) {
     if (v.length < 16) out.push(0x90 | v.length);
     else out.push(0xdc, v.length >> 8, v.length & 0xff);
@@ -59,9 +66,12 @@ export function mapOf(...entries) {
   return new Map(entries);
 }
 
-/** Decode one value starting at `offset`. Returns { value, end }. Throws Truncated if data runs out. */
-export function decode(bytes, offset = 0) {
-  const r = { b: bytes, p: offset, dv: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength) };
+/**
+ * Decode one value starting at `offset`. Returns { value, end }. Throws Truncated if data runs out.
+ * With { strAsBytes: true } strings come back as Uint8Array: the pedal sends binary blobs typed as str.
+ */
+export function decode(bytes, offset = 0, { strAsBytes = false } = {}) {
+  const r = { b: bytes, p: offset, dv: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), strAsBytes };
   const value = read(r);
   return { value, end: r.p };
 }
@@ -71,7 +81,7 @@ function u8(r) { need(r, 1); return r.b[r.p++]; }
 function u16(r) { need(r, 2); const v = r.dv.getUint16(r.p); r.p += 2; return v; }
 function u32(r) { need(r, 4); const v = r.dv.getUint32(r.p); r.p += 4; return v; }
 function bytesOf(r, n) { need(r, n); const v = r.b.subarray(r.p, r.p + n); r.p += n; return v; }
-function str(r, n) { return new TextDecoder().decode(bytesOf(r, n)); }
+function str(r, n) { const b = bytesOf(r, n); return r.strAsBytes ? b : new TextDecoder().decode(b); }
 function arr(r, n) { const a = []; for (let i = 0; i < n; i++) a.push(read(r)); return a; }
 function map(r, n) { const m = new Map(); for (let i = 0; i < n; i++) { const k = read(r); m.set(k, read(r)); } return m; }
 
@@ -116,4 +126,16 @@ function read(r) {
     case 0xdf: return map(r, u32(r));
     default: throw new Error(`bad msgpack byte 0x${t.toString(16)}`);
   }
+}
+
+/** Decode consecutive values until the data ends or `max` values are read. */
+export function decodeSequence(bytes, max = Infinity, opts = {}) {
+  const out = [];
+  let p = 0;
+  while (p < bytes.length && out.length < max) {
+    const { value, end } = decode(bytes, p, opts);
+    out.push(value);
+    p = end;
+  }
+  return out;
 }

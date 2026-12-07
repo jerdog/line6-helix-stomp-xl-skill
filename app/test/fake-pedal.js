@@ -2,13 +2,14 @@
 // echoes transaction ids, and throws if any write op reaches it. Runs in Node and in the browser.
 import { encodeFrame, decodeFrames, CMD, CHANNEL } from '../src/protocol.js';
 import { decode, encode, mapOf } from '../src/msgpack.js';
-import { listStream } from './fixtures.js';
+import { listStream, presetStream, emptySlotStream } from './fixtures.js';
 
-const FORBIDDEN_OPS = new Set([20, 21, 25, 41, 30, 71]);
+const FORBIDDEN_OPS = new Set([5, 8, 16, 20, 21, 25, 41, 30, 71]);
 
 export class FakePedal {
-  constructor(names, { creditMidStream = true, keepalives = true } = {}) {
+  constructor(names, { creditMidStream = true, keepalives = true, docs = {} } = {}) {
     this.names = names;
+    this.docs = docs; // slot -> captured preset stream
     this.creditMidStream = creditMidStream;
     this.keepalives = keepalives;
     this.out = [];        // pending IN transfers (Uint8Array)
@@ -43,6 +44,7 @@ export class FakePedal {
   }
   kill() { this.dead = true; if (this.waiting) { const w = this.waiting; this.waiting = null; w(); } }
   handle(f) {
+    if (f.cmd === CMD.IDLE) { this.beats = (this.beats ?? 0) + 1; return; }
     if (f.cmd === CMD.HANDSHAKE && f.body.length === 0) { this.closed.push(f.src); return this.reply(f, new Uint8Array()); }
     if (f.cmd === CMD.HANDSHAKE) return this.reply(f, Uint8Array.of(0, 2, 0, 0));
     if (f.cmd === CMD.OPEN && f.body.length === 9) {
@@ -68,8 +70,16 @@ export class FakePedal {
     const txn = env.get(102), op = env.get(100);
     this.ops.push(op);
     if (FORBIDDEN_OPS.has(op)) throw new Error(`write op ${op} sent to the pedal`);
-    if (op === 1) {
-      const s = listStream(this.names, txn);
+    if (op === 1 || op === 4) {
+      let s;
+      if (op === 1) s = listStream(this.names, txn);
+      else {
+        const slot = env.get(101).get(108);
+        (this.slotsRead ??= []).push(slot);
+        s = this.docs[slot] ? presetStream(this.docs[slot], txn) : emptySlotStream(txn);
+      }
+      this.chunkCount = 0;
+      if (s.length <= 256) return this.reply(f, s);
       this.stream = s.subarray(256);
       return this.reply(f, s.slice(0, 256));
     }

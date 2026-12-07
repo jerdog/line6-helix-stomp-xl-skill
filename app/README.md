@@ -1,8 +1,15 @@
-# Stomp XL link (phone app, phase 1)
+# Stomp XL Link (phone app)
 
 A web app that talks to the HX Stomp XL over USB from Chrome on Android, using WebUSB.
-This first version is a **read-only link test**: it connects, reads the pedal's preset list,
-and disconnects. It never sends a select, save, write or firmware command.
+Live at https://stomp-xl-link.pages.dev.
+
+It is **read-only** so far. It connects, lists the presets, shows what is in any preset (blocks,
+tempo, snapshots), and backs up every stored preset to one file on the phone. Presets are read in
+place (op 4), so the pedal keeps playing whatever it is on. It never sends a select, save, write or
+firmware command; the simulated-pedal tests fail if one is sent.
+
+Status: phase 1 (connect and list) verified on a Pixel and Stomp XL fw 3.80, Dec 7 2026.
+Phase 3a (browse and back up) is tested against a simulated pedal using real XL captures.
 
 ## Try it on your phone
 
@@ -10,7 +17,7 @@ WebUSB needs an HTTPS address, so host the `app/` folder (Cloudflare Pages is si
 
 ```sh
 cd app
-npx wrangler pages deploy . --project-name stomp-xl-link
+CLOUDFLARE_ACCOUNT_ID=<your account id> npx wrangler pages deploy . --project-name stomp-xl-link --branch main
 ```
 
 Then on the phone:
@@ -32,6 +39,9 @@ because localhost counts as a secure address.
 | `src/session.js` | Transport (single reader loop, reply matching) and the session: handshake, list, close |
 | `src/webusb.js` | WebUSB adapter; claims only interface 0, the vendor control interface |
 | `src/msgpack.js` | Small MessagePack codec |
+| `src/models.js` | Looks up model names in `data/helix-models.json` |
+| `src/backup.js` | The backup file format (`stomp-xl-link-backup` v1: each stored preset's raw stream, base64) |
+| `data/helix-models.json` | Wire model index to `.hlx` model id, parameter order and display name, derived from HX Edit 3.82's `Helix.sym` and `.models` files. Line 6 data. |
 | `test/` | Unit tests against real HX Edit frames, plus a simulated pedal |
 
 ```sh
@@ -42,4 +52,5 @@ node test/browser-e2e.cjs . shot.png   # runs the real page against a mocked Web
 ## Credits
 
 The protocol is ported from [fretwire](https://github.com/e-tex/fretwire) (Apache-2.0 OR MIT),
-which recovered it from USB captures of HX Edit. Not affiliated with or endorsed by Line 6.
+which recovered it from USB captures of HX Edit. The test captures in `test/captures` are fretwire's.
+The model table is derived from Line 6's HX Edit. Not affiliated with or endorsed by Line 6.

@@ -4,8 +4,8 @@
 
 import {
   CHANNEL, CMD, AFTER_HANDSHAKE, encodeFrame, decodeFrames, handshakeFrames,
-  browseOpen, presetsOpen, presetsStream, replyTxn, declaredStreamLen, classifyChunk,
-  parsePresetList, asciiRun, hex,
+  browseOpen, presetsOpen, presetsStream, readPresetAt, replyTxn, declaredStreamLen, classifyChunk,
+  parsePresetList, parsePresetDoc, isEmptySlotReply, asciiRun, hex,
 } from './protocol.js';
 
 const READ_TIMEOUT = 3000;
@@ -120,10 +120,19 @@ export class Session {
     this.arg = {};
     this.txn = 0;
     this.closed = false;
+    this.busy = Promise.resolve();
+    this.keepaliveTimer = null;
   }
 
   #nextSeq(src) { const v = this.seq[src] ?? 0; this.seq[src] = (v + 1) & 0xff; return v; }
   #bumpTxn() { this.txn = (this.txn + 1) & 0xffff; return this.txn; }
+
+  /** Run one operation at a time; keepalives and user actions never interleave on the wire. */
+  #exclusive(fn) {
+    const run = this.busy.then(fn, fn);
+    this.busy = run.catch(() => {});
+    return run;
+  }
 
   async #channelRequest([src, dst], cmd, body, accept) {
     const frame = { src, dst, seq: this.#nextSeq(src), cmd, arg: this.arg[src] ?? 0, body };
@@ -137,48 +146,92 @@ export class Session {
   }
 
   /** Bring up the three channels. Returns the model string the pedal reports (e.g. "P36Main"). */
-  async handshake() {
-    await this.t.drainWire(120, 64);
-    let model = null;
-    for (const f of handshakeFrames()) {
-      const reply = await this.t.request(f);
-      const s = asciiRun(reply.body);
-      if (!model && s && /^P\d\d/.test(s)) model = s;
-    }
-    this.seq = { ...AFTER_HANDSHAKE.seq };
-    this.arg = { ...AFTER_HANDSHAKE.arg };
-    return model;
+  handshake() {
+    return this.#exclusive(async () => {
+      await this.t.drainWire(120, 64);
+      let model = null;
+      for (const f of handshakeFrames()) {
+        const reply = await this.t.request(f);
+        const s = asciiRun(reply.body);
+        if (!model && s && /^P\d\d/.test(s)) model = s;
+      }
+      this.seq = { ...AFTER_HANDSHAKE.seq };
+      this.arg = { ...AFTER_HANDSHAKE.arg };
+      return model;
+    });
   }
 
-  /** Read the preset names of setlist `bank` (the Stomp XL has only bank 0). Read-only. */
-  async listPresets(bank = 0) {
+  /**
+   * HX Edit beats every channel continuously; without it the pedal stops answering on the edit
+   * channel after a few seconds idle. Call once after the handshake when holding the session open.
+   */
+  startKeepalive(intervalMs = 250) {
+    this.stopKeepalive();
+    this.keepaliveTimer = setInterval(() => {
+      if (this.closed) return;
+      this.#exclusive(async () => {
+        for (const [src, dst] of [CHANNEL.STATUS, CHANNEL.EDIT, CHANNEL.PRIMARY]) {
+          await this.t.send({ src, dst, seq: this.#nextSeq(src), cmd: CMD.IDLE, arg: this.arg[src] ?? 0, body: new Uint8Array() });
+        }
+        await this.t.drainWire(15, 64);
+      }).catch((e) => this.log(`keepalive failed: ${e.message}`));
+    }, intervalMs);
+  }
+
+  stopKeepalive() {
+    if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+    this.keepaliveTimer = null;
+  }
+
+  async #retry(what, fn) {
     let lastErr;
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        return parsePresetList(await this.#listOnce(bank));
+        return await fn();
       } catch (e) {
         lastErr = e;
-        this.log(`preset list attempt ${attempt} failed: ${e.message}`);
+        this.log(`${what} attempt ${attempt} failed: ${e.message}`);
         await sleep(200);
       }
     }
     throw lastErr;
   }
 
-  async #listOnce(bank) {
+  /** Read the preset names of setlist `bank` (the Stomp XL has only bank 0). Read-only. */
+  listPresets(bank = 0) {
+    return this.#exclusive(() => this.#retry('preset list', async () =>
+      parsePresetList(await this.#browseStream(presetsStream, [bank], 'list'))));
+  }
+
+  /**
+   * Read the preset stored in `slot` without selecting it (op 4): the pedal keeps playing whatever
+   * it is on. Returns { slot, empty: true } for a slot with nothing stored, else { slot, stream, preset }.
+   */
+  readPreset(slot, bank = 0) {
+    return this.#exclusive(() => this.#retry(`preset ${slot}`, async () => {
+      const stream = await this.#browseStream(readPresetAt, [bank, slot], `preset ${slot}`);
+      if (isEmptySlotReply(stream)) return { slot, empty: true };
+      const { preset } = parsePresetDoc(stream);
+      return { slot, empty: false, stream, preset };
+    }));
+  }
+
+  /** Browse prologue (op 254, op 0), then one streamed request, reassembled to its declared length. */
+  async #browseStream(build, args, what) {
     await this.t.drainWire(30, 128);
     let txn = this.#bumpTxn();
     await this.#txnRequest(CMD.OPEN, browseOpen(txn), txn);
     txn = this.#bumpTxn();
     await this.#txnRequest(CMD.OPEN, presetsOpen(txn), txn);
     txn = this.#bumpTxn();
-    const first = await this.#txnRequest(CMD.STREAM, presetsStream(txn, bank), txn);
+    const first = await this.#txnRequest(CMD.STREAM, build(txn, ...args), txn);
+    if (isEmptySlotReply(first.body)) { this.t.queue.length = 0; return first.body; }
 
     const parts = [first.body];
     let have = first.body.length;
     const full = first.body.length;
     const target = declaredStreamLen(first.body);
-    this.log(`list stream: chunk #0 ${full}B, declared total ${target ?? 'unknown'}B`);
+    this.log(`${what}: chunk #0 ${full}B, declared total ${target ?? 'unknown'}B`);
     let empties = 0;
     const cap = target ? Math.floor(target / 32) + 16 : 4096;
     for (let i = 0; i < cap; i++) {
@@ -197,25 +250,27 @@ export class Session {
     let p = 0;
     for (const b of parts) { payload.set(b, p); p += b.length; }
     if (target != null && (have < target || have > target + 1)) {
-      throw new Error(`list stream was ${have} bytes, the pedal declared ${target}`);
+      throw new Error(`${what} stream was ${have} bytes, the pedal declared ${target}`);
     }
-    this.lastListStream = payload;
     return payload;
   }
 
   /** Close every channel the way HX Edit does, so the pedal's panel is not left locked. */
-  async close() {
-    if (this.closed) return;
-    this.closed = true;
-    for (const [src, dst] of [CHANNEL.STATUS, CHANNEL.EDIT, CHANNEL.PRIMARY]) {
-      const frame = { src, dst, seq: this.#nextSeq(src), cmd: CMD.HANDSHAKE, arg: this.arg[src] ?? 0, body: new Uint8Array() };
-      try {
-        await this.t.request(frame, { timeout: CLOSE_ACK_WAIT });
-      } catch {
-        // the primary channel often never acks; that is fine
+  close() {
+    this.stopKeepalive();
+    return this.#exclusive(async () => {
+      if (this.closed) return;
+      this.closed = true;
+      for (const [src, dst] of [CHANNEL.STATUS, CHANNEL.EDIT, CHANNEL.PRIMARY]) {
+        const frame = { src, dst, seq: this.#nextSeq(src), cmd: CMD.HANDSHAKE, arg: this.arg[src] ?? 0, body: new Uint8Array() };
+        try {
+          await this.t.request(frame, { timeout: CLOSE_ACK_WAIT });
+        } catch {
+          // the primary channel often never acks; that is fine
+        }
       }
-    }
-    this.t.queue.length = 0;
-    await sleep(150);
+      this.t.queue.length = 0;
+      await sleep(150);
+    });
   }
 }

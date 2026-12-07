@@ -98,3 +98,27 @@ test('reports a refusal instead of a parse error', () => {
 test('asciiRun finds the model string', () => {
   assert.equal(asciiRun(hx('00000500 07000000 00 50 33 36 4d 61 69 6e 00')), 'P36Main');
 });
+
+import fs from 'node:fs';
+import { parsePresetDoc, summarizePreset, isEmptySlotReply, readPresetAt } from '../src/protocol.js';
+const capture = (n) => new Uint8Array(fs.readFileSync(new URL(`./captures/${n}.msgpack.bin`, import.meta.url)));
+
+test('parses an HX Stomp XL preset document captured from a real pedal', () => {
+  const { preset, headerLength } = parsePresetDoc(capture('xl_assign_midi_and_snapshots'));
+  assert.equal(headerLength, 48);
+  const s = summarizePreset(preset);
+  assert.equal(s.model, 'P36');
+  assert.equal(s.tempo, 120);
+  assert.equal(s.snapshots.length, 4);
+  assert.deepEqual(s.blocks.map((b) => b.modelIndex), [340, 302, 101, 525]);
+});
+
+test('recognises the empty-slot answer', () => {
+  assert.equal(isEmptySlotReply(capture('empty_slot_reply')), true);
+  assert.equal(isEmptySlotReply(capture('xl_no_assignments')), false);
+  assert.throws(() => parsePresetDoc(capture('empty_slot_reply')), /could not find/);
+});
+
+test('read-in-place body matches the op 4 shape', () => {
+  assert.deepEqual([...readPresetAt(0x10, 0, 119).slice(8)], [0x83, 0x66, 0x10, 0x64, 0x04, 0x65, 0x83, 0x6b, 0x00, 0x6c, 0x77, 0x65, 0x02]);
+});

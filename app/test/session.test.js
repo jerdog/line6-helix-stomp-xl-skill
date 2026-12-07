@@ -45,3 +45,42 @@ test('a dead device surfaces an error instead of hanging', async () => {
   pedal.kill();
   await assert.rejects(() => s.handshake(), /device closed|transport closed/);
 });
+
+test('reads stored presets in place and reports empty slots', async () => {
+  const fs = await import('node:fs');
+  const cap = (n) => new Uint8Array(fs.readFileSync(new URL(`./captures/${n}.msgpack.bin`, import.meta.url)));
+  const docs = { 0: cap('xl_assign_midi_and_snapshots'), 119: cap('xl_no_assignments') };
+  const pedal = new FakePedal(names, { docs });
+  const t = new Transport(pedal.io());
+  const s = new Session(t);
+  await s.handshake();
+  const a = await s.readPreset(0);
+  assert.equal(a.empty, false);
+  assert.equal(a.preset.get(7).get(36), 'P36\0');
+  assert.deepEqual(await s.readPreset(5), { slot: 5, empty: true });
+  const b = await s.readPreset(119);
+  assert.equal(b.preset.get(0).get(22).length, 20);
+  await s.close();
+  assert.deepEqual(pedal.ops, [254, 0, 4, 254, 0, 4, 254, 0, 4], 'only browse + read-in-place ops');
+  await t.stop();
+  pedal.kill();
+});
+
+test('keepalive beats do not interleave with a read', async () => {
+  const fs = await import('node:fs');
+  const doc = new Uint8Array(fs.readFileSync(new URL('./captures/xl_no_assignments.msgpack.bin', import.meta.url)));
+  const pedal = new FakePedal(names, { docs: { 3: doc } });
+  const t = new Transport(pedal.io());
+  const s = new Session(t);
+  await s.handshake();
+  s.startKeepalive(5);
+  await new Promise((r) => setTimeout(r, 30));
+  const [r1, list, r2] = await Promise.all([s.readPreset(3), s.listPresets(), s.readPreset(3)]);
+  assert.equal(r1.empty, false);
+  assert.equal(list.length, 128);
+  assert.equal(r2.empty, false);
+  assert.ok(pedal.beats >= 3, 'keepalive frames reached the pedal');
+  await s.close();
+  await t.stop();
+  pedal.kill();
+});
