@@ -4,7 +4,7 @@
 // protocol from USB captures of HX Edit. Only the pieces needed to connect, list presets and
 // disconnect are here. Nothing in this file can write to the pedal's memory.
 
-import { encode, decode, mapOf } from './msgpack.js';
+import { encode, decode, decodeSequence, mapOf } from './msgpack.js';
 
 export const VID_LINE6 = 0x0e41;
 export const DEVICES = {
@@ -118,7 +118,9 @@ const K_BANK = 107, K_NAME = 109, K_REFUSAL = 111;
 
 // Read-only operations. Deliberately absent: op 20 (select preset), op 21 (write preset),
 // op 71 (save), op 25 (write setting), and anything to do with firmware.
-export const OP = { PRESETS_OPEN: 0, PRESETS_STREAM: 1, BROWSE_OPEN: 254 };
+// Op 4 streams a stored preset WITHOUT selecting it: the pedal stays on its current preset.
+export const OP = { PRESETS_OPEN: 0, PRESETS_STREAM: 1, READ_PRESET_AT: 4, BROWSE_OPEN: 254 };
+const K_SLOT_SEL = 108;
 const BROWSE_TLV_TYPE = 0x0002;
 
 export const browseOpen = (txn) =>
@@ -127,6 +129,9 @@ export const presetsOpen = (txn) =>
   tlvCommand(BROWSE_TLV_TYPE, encode(mapOf([K_TXN, txn], [K_OP, OP.PRESETS_OPEN], [K_TARGET, null])));
 export const presetsStream = (txn, bank = 0) =>
   tlvCommand(BROWSE_TLV_TYPE, encode(mapOf([K_TXN, txn], [K_OP, OP.PRESETS_STREAM], [K_TARGET, mapOf([K_BANK, bank], [101, 2])])));
+
+export const readPresetAt = (txn, bank, slot) =>
+  tlvCommand(BROWSE_TLV_TYPE, encode(mapOf([K_TXN, txn], [K_OP, OP.READ_PRESET_AT], [K_TARGET, mapOf([K_BANK, bank], [K_SLOT_SEL, slot], [101, 2])])));
 
 /** The transaction id a reply echoes (key 102, the first entry of a fixmap near the start). */
 export function replyTxn(body) {
@@ -162,12 +167,12 @@ export function classifyChunk(n, full, have, target) {
 }
 
 /** Find the envelope map in a reassembled stream: the first offset that decodes to a map with `pred`. */
-function locateRoot(stream, pred) {
+function locateRoot(stream, pred, opts) {
   for (let off = 0; off < Math.min(32, stream.length); off++) {
     const t = stream[off];
     if (!((t & 0xf0) === 0x80 || t === 0xde || t === 0xdf)) continue;
     try {
-      const { value } = decode(stream, off);
+      const { value } = decode(stream, off, opts);
       if (value instanceof Map && pred(value)) return value;
     } catch {
       // not the envelope; keep scanning
@@ -195,6 +200,64 @@ export function parsePresetList(stream) {
     }
     return { slot, name };
   });
+}
+
+/** True when a stream is the pedal's "nothing stored in this slot" answer: {102, 103: 0, 104: nil}. */
+export function isEmptySlotReply(stream) {
+  if (stream.length > 64) return false;
+  const root = locateRoot(stream, (m) => m.has(K_PAYLOAD));
+  return Boolean(root) && root.get(K_PAYLOAD) === null;
+}
+
+const cstr = (v) => (typeof v === 'string' ? v.replace(/\0+$/, '') : v);
+
+/**
+ * Parse a reassembled preset stream (op 4) into the preset map.
+ * The envelope's key 104 is a blob holding three values: "l6-helix", a 48-byte offset table, the preset.
+ */
+export function parsePresetDoc(stream) {
+  const root = locateRoot(stream, (m) => m.get(K_PAYLOAD) instanceof Uint8Array, { strAsBytes: true });
+  if (!root) {
+    const refusal = locateRoot(stream, (m) => m.get(K_STATUS) === 255);
+    if (refusal) throw new Error(`the pedal refused to send this preset (code ${refusal.get(K_PAYLOAD)?.get?.(K_REFUSAL)})`);
+    throw new Error('could not find the preset document in the reply');
+  }
+  const blob = root.get(K_PAYLOAD);
+  const [magic, header] = decodeSequence(blob, 2, { strAsBytes: true });
+  if (new TextDecoder().decode(magic).replace(/\0+$/, '') !== 'l6-helix') throw new Error('preset blob has an unexpected magic string');
+  let p = decode(blob, 0).end;
+  p = decode(blob, p, { strAsBytes: true }).end;
+  const preset = decode(blob, p).value;
+  if (!(preset instanceof Map)) throw new Error('preset blob holds no preset map');
+  return { preset, headerLength: header.length, blobLength: blob.length };
+}
+
+// Slot kinds at key 19: 0 input, 1 output, 2 split, 3 mixer, 8 empty; anything else is a block.
+const STRUCTURAL = new Set([0, 1, 2, 3, 8]);
+
+/** What can be shown about a preset without Line 6's model tables. */
+export function summarizePreset(preset) {
+  const info = preset.get(7);
+  const snaps = preset.get(10)?.get(10) ?? [];
+  const blocks = [];
+  for (const dsp of [0, 1]) {
+    const slots = preset.get(dsp)?.get(22) ?? [];
+    slots.forEach((slot, i) => {
+      if (!(slot instanceof Map) || STRUCTURAL.has(slot.get(19))) return;
+      const content = slot.get(20);
+      blocks.push({
+        dsp, slot: i, kind: slot.get(19),
+        modelIndex: content?.get(24)?.get(25) ?? null,
+        enabled: content?.get(10) ?? null,
+      });
+    });
+  }
+  return {
+    model: cstr(info?.get(36)) ?? null,
+    tempo: preset.get(5)?.get(16) ?? null,
+    snapshots: snaps.map((s) => cstr(s?.get(4)) ?? ''),
+    blocks,
+  };
 }
 
 /** 0 -> "01A", 127 -> "32D" (the Stomp XL's banked numbering). */
